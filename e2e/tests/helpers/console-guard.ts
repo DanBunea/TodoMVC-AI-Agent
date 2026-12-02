@@ -18,11 +18,9 @@ const IGNORED = [
   /favicon/i,
   /net::ERR_/i, // aborted SSE/fetch on navigation
   /ResizeObserver loop/i,
-  // page.goto()/reload while a Datastar @post/@get is in flight aborts the
-  // fetch; Datastar logs the abort + retry as console.error. Network noise.
-  /^Failed to fetch$/,
-  /^network error$/i,
-  /Datastar failed to reach .* retrying/i,
+  // Datastar 1.x reports retries as `datastar-fetch` events, not console
+  // errors. It gives up with a `FetchFailed` thrown from the action: an
+  // unhandled rejection, so a `pageerror` — never ignored here.
 ];
 
 function ignored(text: string): boolean {

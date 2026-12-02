@@ -1,6 +1,5 @@
 {:paths ["resources"
          "components/logging/src"
-         "components/datastar/resources"
          "components/datastar/src"
 
          "components/llm/resources"
@@ -50,8 +49,8 @@
         camel-snake-kebab/camel-snake-kebab {:mvn/version "0.4.3"}
         babashka/fs {:mvn/version "0.5.26"}
 
-        ;; datastar components, handlers, state machines + datastar.js (RC.8)
-        io.github.danbunea/taia.ds {:mvn/version "0.4.0"}
+        ;; datastar components, handlers, state machines + datastar.js (Datastar 1.0.5)
+        io.github.danbunea/taia.ds {:mvn/version "0.5.0"}
         com.cnuernber/charred      {:mvn/version "1.034"}}
 
  :aliases {:dev

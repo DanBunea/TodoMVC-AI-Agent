@@ -15,9 +15,15 @@
   (str "/ds/nds/todomvc.todomvc/" component-id "/" event))
 
 (defn- post-action
-  "Builds a DataStar @post expression for a todomvc event."
-  [component-id event]
-  (str "@post('" (endpoint component-id event) "')"))
+  "Builds a DataStar @post expression for a todomvc event. A per-item event
+   names its item in the query string (`toggle?id=…`, `open_chat?chat-id=…`):
+   since Datastar 1.0, requests with the same method and URL cancel each other
+   page-wide, so rows posting one URL would abort each other on a quick double
+   click."
+  ([component-id event]
+   (str "@post('" (endpoint component-id event) "')"))
+  ([component-id event query]
+   (str "@post('" (endpoint component-id event) "?" query "')")))
 
 (defn- filtered-todos
   "Returns the todos matching the current filter."
@@ -44,23 +50,20 @@
 (defn- todomvc-signals
   "Builds the data-signals JSON string for the TodoMVC component.
    Includes the component-level signals (memory + state) under the component-id,
-   plus top-level signals for user inputs and transient action parameters."
+   plus top-level signals for user inputs and the filter action's parameter.
+   (Per-item events name their item in the URL, see `post-action`.)"
   [{:keys [state memory component-id]}]
   (let [editing-id (get-in memory [:selected :item-id])
         todos      (:todos memory [])
         edit-text  (if editing-id
                      (:text (first (filter #(= (str (:id %)) (str editing-id)) todos)) "")
-                     "")
-        current-chat-id (get-in memory [:selected :current-chat-id])]
+                     "")]
     (charred/write-json-str
      (merge
       {component-id (merge memory {:state state})}
       {"newTodoText" ""
        "editText"    edit-text
-       "selected"    (merge {"item-id" ""}
-                            (when current-chat-id {"current-chat-id" current-chat-id}))
-       "actionFilter" ""
-       "actionChatId" ""}))))
+       "actionFilter" ""}))))
 
 ;; ---------------------------------------------------------------------------
 ;; Chat UI Components
@@ -73,8 +76,7 @@
   [component-id ctx]
   (let [current-chat-id (get-in ctx [:memory :selected :current-chat-id])
         click-action    (if current-chat-id
-                          (str "$actionChatId='" (str current-chat-id) "';"
-                               (post-action component-id "open_chat"))
+                          (post-action component-id "open_chat" (str "chat-id=" current-chat-id))
                           (post-action component-id "new_chat"))]
     [:div {:style {:position   "fixed"
                    :bottom     "20px"
@@ -127,15 +129,13 @@
                         :transition "background 0.2s"}}
            ;; Clickable area for opening — sibling of delete button, not parent
            [:div {:style         {:flex "1" :cursor "pointer"}
-                  "data-on:click" (str "$actionChatId='" (str chat-id) "';"
-                                      (post-action component-id "open_chat"))}
+                  "data-on:click" (post-action component-id "open_chat" (str "chat-id=" chat-id))}
             [:div {:style {:font-size "14px" :font-weight "500" :color "#333"}}
              (str "Chat " (subs (str chat-id) 0 8) "...")]
             [:div {:style {:font-size "12px" :color "#999" :margin-top "4px"}}
              preview-text]]
            ;; Delete button — sibling of the open-click div, no bubbling conflict
-           [:button {"data-on:click" (str "$actionChatId='" (str chat-id) "';"
-                                         (post-action component-id "delete_chat"))
+           [:button {"data-on:click" (post-action component-id "delete_chat" (str "chat-id=" chat-id))
                      :type "button"
                      :style {:background "none" :border "none" :color "#cc9a9a"
                              :font-size "18px" :cursor "pointer" :padding "0 10px"}}
@@ -224,8 +224,12 @@
           ;; the agent's replies are server events on that flow. The wrapper
           ;; is never morphed by the chat itself, so data-init and the
           ;; reconnect hook stay; the chat renders into the inner div.
+          ;; @post, not @get: a GET carries the whole signal store in the URL
+          ;; (the chat's messages and tool outputs included), and past the
+          ;; server's header limit every (re)connect is a 431 the reconnect
+          ;; watchdog retries forever; a POST carries the store as its body.
           (let [chat-component-id (str current-chat-id)
-                connect           (str "@get('/ds/nds-connect/todomvc.todo-chat/"
+                connect           (str "@post('/ds/nds-connect/todomvc.todo-chat/"
                                        chat-component-id "/init')")]
             [:div {:id                    (str "chat-stream-" chat-component-id)
                    :style                 {:flex "1" :display "flex" :flex-direction "column" :overflow "hidden"}
@@ -280,8 +284,7 @@
         [:input {:type          "checkbox"
                  "data-testid" "todo-toggle"
                  :checked       (boolean (:completed todo))
-                 "data-on:click" (str "$selected.item-id='" todo-id "';"
-                                     (post-action component-id "toggle"))
+                 "data-on:click" (post-action component-id "toggle" (str "id=" todo-id))
                  :style         {:width       "40px"
                                  :height      "40px"
                                  :margin      "0 0 0 10px"
@@ -289,8 +292,7 @@
                                  :flex-shrink "0"}}]
         ;; Label (double-click to edit)
         [:label {"data-testid" "todo-label"
-                 "data-on:dblclick" (str "$selected.item-id='" todo-id "';"
-                                        (post-action component-id "edit"))
+                 "data-on:dblclick" (post-action component-id "edit" (str "id=" todo-id))
                  :style (merge
                          {:flex       "1"
                           :padding    "15px 15px 15px 10px"
@@ -303,8 +305,7 @@
          (:text todo)]
         ;; Delete button
         [:button {"data-testid" "todo-delete"
-                  "data-on:click" (str "$selected.item-id='" todo-id "';"
-                                      (post-action component-id "delete"))
+                  "data-on:click" (post-action component-id "delete" (str "id=" todo-id))
                   :type  "button"
                   :style {:background "none"
                           :border     "none"

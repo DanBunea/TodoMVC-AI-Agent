@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, Request } from '@playwright/test';
 import { installConsoleGuard } from './helpers/console-guard';
 import { openAsFreshUser, todo, addTodo } from './helpers/app';
 
@@ -54,6 +54,41 @@ test('toggle all marks every todo complete, and back', async ({ page, context })
 
   await page.getByTestId('toggle-all').click();
   await expect(page.getByTestId('remaining')).toHaveText('2 items left');
+});
+
+test('quick toggles on two rows are not cancelled', async ({ page, context }) => {
+  // Datastar 1.0 aborts an earlier request with the same method and URL,
+  // whichever element sent it. Each row's toggle names its row in the URL
+  // (`toggle?id=…`), so two rows clicked back to back are two requests.
+  await openAsFreshUser(page, context);
+  await addTodo(page, 'one');
+  await addTodo(page, 'two');
+
+  const sent: string[] = [];
+  const finished: string[] = [];
+  const aborted: string[] = [];
+  page.on('request', (req) => {
+    if (req.url().includes('/toggle')) sent.push(new URL(req.url()).searchParams.get('id') ?? '');
+  });
+  const bothSettled = new Promise<void>((resolve) => {
+    const settle = (into: string[]) => (req: Request) => {
+      if (!req.url().includes('/toggle')) return;
+      into.push(req.url());
+      if (finished.length + aborted.length === 2) resolve();
+    };
+    page.on('requestfinished', settle(finished));
+    page.on('requestfailed', settle(aborted));
+  });
+
+  // both clicks in one task, so the second @post starts while the first is in flight
+  await page.evaluate(() =>
+    document.querySelectorAll<HTMLElement>('[data-testid="todo-toggle"]').forEach((el) => el.click()),
+  );
+  await bothSettled;
+  expect(aborted).toEqual([]);
+  expect(sent).toHaveLength(2);
+  expect(new Set(sent).size).toBe(2);
+  expect(sent).not.toContain('');
 });
 
 test('double-click edits, Enter saves, Escape cancels', async ({ page, context }) => {

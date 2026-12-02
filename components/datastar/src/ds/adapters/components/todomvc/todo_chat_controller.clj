@@ -51,7 +51,7 @@
                          [])))
               :on-done {:target :displayed
                         :actions (fn [ctx result]
-                                   (assoc-in ctx [:memory :messages] result))}}}
+                                   (assoc ctx :messages result))}}}
 
     :displayed
     {:on
@@ -103,7 +103,7 @@
               :on-done {:target :completion-ongoing
                         :actions (fn [ctx result]
                                    (-> ctx
-                                       (assoc-in [:memory :messages] result)
+                                       (assoc :messages result)
                                        (dissoc :event-params)))}}}
 
     :completion-ongoing
@@ -139,4 +139,17 @@
  := {:state       :init
      :memory      {}
      :agent-reply {:agent-event :agents.domain.chat/partial-llm-reply-received
-                   :payload     {:id "m1"}}})
+                   :payload     {:id "m1"}}}
+
+ "the messages loaded from storage go on the ctx for the render, not in
+  :memory (which round-trips as signals)"
+ (def on-loaded (get-in machine [:states :loading-messages :invoke :on-done :actions]))
+ (on-loaded {:memory {:chat-id "c1"}} [{:id "1" :role "user" :content "hi"}])
+ := {:memory   {:chat-id "c1"}
+     :messages [{:id "1" :role "user" :content "hi"}]}
+
+ (def on-sent (get-in machine [:states :sending-message :invoke :on-done :actions]))
+ (on-sent {:memory {:chat-id "c1"} :event-params {:chatInputText "hi"}}
+          [{:id "1" :role "user" :content "hi"}])
+ := {:memory   {:chat-id "c1"}
+     :messages [{:id "1" :role "user" :content "hi"}]})
