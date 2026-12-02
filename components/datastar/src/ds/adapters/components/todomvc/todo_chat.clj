@@ -1,7 +1,7 @@
 (ns ds.adapters.components.todomvc.todo-chat
   "Chat messages component - renders chat messages and input for a specific chat.
    A connected component: the todomvc chat modal overlay opens its connection
-   (an SSE stream and a flow) with @get on /ds/nds-connect/…; the chat's own
+   (an SSE stream and a flow) with @post on /ds/nds-connect/…; the chat's own
    events are one-shot POSTs to /ds/nds/…, and the agent's output arrives as
    server events through the connection's flow
    (`ds/send-event!`, see `ds.adapters.handlers.agent-output-handler`) whose
@@ -52,9 +52,11 @@
 
 (defn- chat-view
   "Renders the chat messages area with input.
-   Expects ctx with :memory containing :messages, :chat-id, and :parent-component-id."
+   Expects ctx with :messages (loaded from storage by the controller, never
+   in :memory, so they stay out of the signals) and :memory with :chat-id and
+   :parent-component-id."
   [{:keys [component-id] :as ctx}]
-  (let [chat-messages (get-in ctx [:memory :messages] [])
+  (let [chat-messages (:messages ctx [])
         completing?   (= (:state ctx) :completion-ongoing)]
     [:div {:id component-id
            :data-signals (chat-signals ctx)
@@ -192,25 +194,36 @@
  := [[:patch-signals {} {}]]
 
  "any other event renders the chat, its root div keyed by the component-id"
- (-> (todo-chat {:component-id "c1" :state :displayed :memory {:messages []}})
+ (-> (todo-chat {:component-id "c1" :state :displayed :messages []})
      (get-in [1 :id]))
  := "c1"
 
  "the input POSTs send_message as a one-shot /ds/nds/ event, not to the
   nds-connect path"
- (-> (todo-chat {:component-id "c1" :state :displayed :memory {:messages []}})
+ (-> (todo-chat {:component-id "c1" :state :displayed :messages []})
      str
      (clojure.string/includes? "@post('/ds/nds/todomvc.todo-chat/c1/send_message')"))
  := true
 
  "while the agent works, the loading indicator is rendered filled"
  (-> (todo-chat {:component-id "c1" :state :completion-ongoing
-                 :memory {:messages [{:id "1" :role "user" :content "hi"}]}})
+                 :messages [{:id "1" :role "user" :content "hi"}]})
      str
      (clojure.string/includes? "shimmer-effect"))
  := true
  (-> (todo-chat {:component-id "c1" :state :displayed
-                 :memory {:messages [{:id "1" :role "user" :content "hi"}]}})
+                 :messages [{:id "1" :role "user" :content "hi"}]})
      str
      (clojure.string/includes? "shimmer-effect"))
- := false)
+ := false
+
+ "the messages are rendered but never written to the signals: only :memory
+  and :state round-trip"
+ (def rendered (todo-chat {:component-id "c1" :state :displayed
+                           :memory       {:chat-id "c1" :parent-component-id "t"}
+                           :messages     [{:id "1" :role "user" :content "hi"}]}))
+ (-> rendered (get-in [1 :data-signals]) charred/read-json)
+ := {"c1"            {"chat-id" "c1" "parent-component-id" "t" "state" "displayed"}
+     "chatInputText" ""}
+ (-> rendered str (clojure.string/includes? "message-1"))
+ := true)

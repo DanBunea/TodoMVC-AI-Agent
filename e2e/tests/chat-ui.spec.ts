@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { installConsoleGuard } from './helpers/console-guard';
-import { openAsFreshUser } from './helpers/app';
+import { openAsFreshUser, addTodo } from './helpers/app';
 
 // The chat panel's own UI, without sending anything to the LLM.
 installConsoleGuard();
@@ -33,4 +33,17 @@ test('the chats list shows the chat and Cancel goes back to it', async ({ page, 
 
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByTestId('chat-input')).toBeVisible();
+});
+
+test('the chat connects however large the signal store grows', async ({ page, context }) => {
+  // The connect request carries every signal (todos, a chat's messages and
+  // tool outputs). As a GET they went in the URL: past the server's header
+  // limit every connect was a 431, retried every 2 s by the reconnect watchdog.
+  await openAsFreshUser(page, context);
+  for (let i = 0; i < 12; i++) await addTodo(page, `${i} ${'x'.repeat(1000)}`);
+
+  const connected = page.waitForResponse((res) => res.url().includes('/ds/nds-connect/'));
+  await page.getByTestId('open-chat').click();
+  expect((await connected).status()).toBe(200);
+  await expect(page.getByText('No messages yet. Start a conversation!')).toBeVisible();
 });

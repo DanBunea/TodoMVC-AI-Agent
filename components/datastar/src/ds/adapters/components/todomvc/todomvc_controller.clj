@@ -84,7 +84,7 @@
 
       :EDIT {:target :editing
              :actions (fn [ctx event-params]
-                        (let [todo-id (get-in event-params [:selected :item-id])]
+                        (let [todo-id (:id event-params)]
                           (assoc-in ctx [:memory :selected] {:item-id todo-id})))}
 
       :OPEN_CHAT {:target :loading-chat
@@ -132,7 +132,7 @@
     {:invoke {:src (fn [ctx]
                      (let [user-id (get-in ctx [:logged-user :user/id])
                            event-params (:event-params ctx)
-                           todo-id (get-in event-params [:selected :item-id])
+                           todo-id (:id event-params)
                            current-todos (read-todos user-id)
                            updated-todos (toggle-todo current-todos todo-id)]
                        (write-todos user-id updated-todos)
@@ -147,7 +147,7 @@
     {:invoke {:src (fn [ctx]
                      (let [user-id (get-in ctx [:logged-user :user/id])
                            event-params (:event-params ctx)
-                           todo-id (get-in event-params [:selected :item-id])
+                           todo-id (:id event-params)
                            current-todos (read-todos user-id)
                            updated-todos (remove-todo current-todos todo-id)]
                        (write-todos user-id updated-todos)
@@ -236,8 +236,7 @@
     {:invoke {:src (fn [ctx]
                      (let [user-id (get-in ctx [:logged-user :user/id])
                            event-params (:event-params ctx)
-                           chat-id (or (:actionChatId event-params)
-                                       (:chat-id event-params)
+                           chat-id (or (:chat-id event-params)
                                        (get-in ctx [:memory :selected :current-chat-id]))
                            chat (read-chat user-id chat-id)]
                        (if chat
@@ -288,16 +287,14 @@
 
       :OPEN_CHAT {:target :loading-chat
                   :actions (fn [ctx event-params]
-                             (let [chat-id (or (:actionChatId event-params)
-                                               (:chat-id event-params))]
+                             (let [chat-id (:chat-id event-params)]
                                (if chat-id
                                  (assoc ctx :event-params {:chat-id chat-id})
                                  ctx)))}
 
       :DELETE_CHAT {:target :deleting-chat
                     :actions (fn [ctx event-params]
-                               (let [chat-id (or (:actionChatId event-params)
-                                                 (:chat-id event-params))]
+                               (let [chat-id (:chat-id event-params)]
                                  (if chat-id
                                    (assoc ctx :event-params {:chat-id chat-id})
                                    ctx)))}}}
@@ -306,15 +303,13 @@
     {:invoke {:src (fn [ctx]
                      (let [user-id (get-in ctx [:logged-user :user/id])
                            event-params (:event-params ctx)
-                           chat-id (or (:actionChatId event-params)
-                                       (:chat-id event-params))
+                           chat-id (:chat-id event-params)
                            remaining-chats (delete-chat user-id chat-id)]
                        remaining-chats))
               :on-done {:target :loading-chats
                         :actions (fn [ctx result]
                                    (let [current-chat-id (get-in ctx [:memory :selected :current-chat-id])
-                                         deleted-chat-id (or (get-in ctx [:event-params :actionChatId])
-                                                             (get-in ctx [:event-params :chat-id]))
+                                         deleted-chat-id (get-in ctx [:event-params :chat-id])
                                          deleted-current? (and current-chat-id deleted-chat-id
                                                                (= (str current-chat-id) (str deleted-chat-id)))]
                                      (cond-> ctx

@@ -12,7 +12,7 @@ An AI agent that helps you manage your todo list. Built on top of the popular [T
   </a>
 </p>
 
-The UI is server-rendered with [Datastar](https://data-star.dev/) through the [taia.ds](https://cljdoc.org/d/io.github.danbunea/taia.ds/0.2.0/doc/readme) library: components and their state machines live in `components/datastar/src/ds/adapters/components`, and the request pipeline, SSE push and `datastar.js` come from the library.
+The UI is server-rendered with [Datastar](https://data-star.dev/) through the [taia.ds](https://cljdoc.org/d/io.github.danbunea/taia.ds/0.5.0/doc/readme) library: components and their state machines live in `components/datastar/src/ds/adapters/components`, and the request pipeline, SSE push and `datastar.js` come from the library.
 
 ### How a chat message travels
 

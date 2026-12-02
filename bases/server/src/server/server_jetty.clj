@@ -18,7 +18,7 @@
    [reitit.ring.middleware.parameters :as rmparams]
    [ring.middleware.session :refer [wrap-session]]
    [ring.middleware.session.memory :as mem]
-  ;;  [auth-middleware.interface :refer [wrap-auth0-authentication]]
+   ;;  [auth-middleware.interface :refer [wrap-auth0-authentication]]
    [com.brunobonacci.mulog :as u]
    [ring.util.response :as res]
    [taia.ds.datastar.interface :as ds])
@@ -172,7 +172,7 @@ with target specified by map `m`. Target values are coerced to string with `str`
         ;; (wrap-auth0-authentication (:env config)) ; 4. auth 
         (wrap-session wrap-session-options) ; 3. session
         (wrap-resource (:resources-path config))
-        (wrap-resource "datastar") ; /js/datastar.js (RC.8) + /js/sse-reconnect.js from taia.ds
+        (wrap-resource "datastar") ; /js/datastar.js (Datastar 1.0.5) + /js/sse-reconnect.js from taia.ds
         (wrap-content-type)))))
 
 (defn middleware [config entrypoint]
